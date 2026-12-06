@@ -2,7 +2,7 @@
 
 `infrared-remotes-client` is an async Python 3.11+ client for schema v2 of
 the Infrared remotes catalog. It takes an existing `aiohttp.ClientSession`.
-The caller manages the session and supplies the catalog bearer token.
+The caller manages the session and supplies the catalog bearer token. This package connects the [Home Assistant integration](https://github.com/jcisio/infrared-remotes-integration) to the [PHP catalog API](https://github.com/jcisio/infrared-remotes-api).
 
 ## Usage
 
@@ -43,7 +43,9 @@ asyncio.run(main())
 - `match(captures)` posts a list of capture dictionaries. Use signed integer
   microseconds in `timings`, with positive pulses alternating with negative
   spaces. An optional `command` is the exact archive command name prompted
-  for that capture. The response includes the catalog revision, ranked
+  for that capture. A supported capture may also carry a `decoded` object
+  with `protocol`, integer `address`, and integer `code`. The client forwards
+  those fields alongside the raw timings. The response includes the catalog revision, ranked
   candidates and model aliases, and a suggested `next_command` when available.
   The possible statuses are `matched`, `ambiguous`, `no_match`, and
   `insufficient_evidence`.
@@ -102,3 +104,10 @@ python -m build --outdir ../dist
 To smoke-test the built wheel in a fresh virtual environment, install
 `../dist/infrared_remotes_client-0.1.0-py3-none-any.whl` and rerun the same
 test suite using that environment's Python.
+
+
+## Release process
+
+[PyPI version 0.1.0](https://pypi.org/project/infrared-remotes-client/0.1.0/) is the first published release. A `vX.Y.Z` tag triggers `.github/workflows/publish.yml`. The workflow builds and checks the wheel and source distribution, runs the client tests from the wheel, and uploads through PyPI Trusted Publishing in the `release` environment. Match the tag to the version in `pyproject.toml`.
+
+Before updating the integration pin, confirm that the new version installs in a fresh environment from the public PyPI index and run both test suites against that version.
