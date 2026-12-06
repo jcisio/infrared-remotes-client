@@ -6,6 +6,10 @@ The caller manages the session and supplies the catalog bearer token.
 
 ## Usage
 
+```sh
+python -m pip install infrared-remotes-client
+```
+
 ```python
 import asyncio
 import os
@@ -56,8 +60,8 @@ raise `ValueError`.
 
 ## Home Assistant integration
 
-Once the package is published, add the exact released version to the
-integration's `manifest.json` under `requirements`.
+Pin the released version in the integration's `manifest.json` under
+`requirements`.
 
 ```json
 {
@@ -79,8 +83,6 @@ For Home Assistant Core, a dependency needs a PyPI source distribution,
 a public repository with a tag for each PyPI release, automated publishing,
 an issue tracker for API libraries, and an OSI-approved license declared in
 the package metadata. Dependencies must also have OSI-approved licenses.
-This local build leaves the project's license, repository and release
-automation to the maintainer before publication.
 
 [Home Assistant Python library requirements](https://contributors.home-assistant.io/core/integrations/api-library/#requirements) ·
 [Home Assistant manifest requirements](https://contributors.home-assistant.io/core/integrations/manifest/#requirements)
