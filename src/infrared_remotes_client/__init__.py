@@ -64,10 +64,12 @@ def _check_catalog(data: Any) -> None:
 class CatalogClient:
     """Use a caller-owned aiohttp session to query the catalog."""
 
-    def __init__(self, session: ClientSession, url: str, token: str) -> None:
+    def __init__(
+        self, session: ClientSession, url: str = DEFAULT_URL, token: str | None = None
+    ) -> None:
         self._session = session
         self._url = catalog_url(url)
-        self._headers = {"Authorization": f"Bearer {token}"}
+        self._headers = {"Authorization": f"Bearer {token}"} if token else {}
 
     async def _request(
         self, method: str, path: str, **kwargs: Any
@@ -101,9 +103,50 @@ class CatalogClient:
         _check_catalog(data)
         return data
 
-    async def search(self, query: str, offset: int = 0) -> dict[str, Any]:
-        """Get one page of model results and its next offset, if any."""
-        data = await self._request("GET", "devices", params={"q": query, "offset": offset})
+    async def suggest_brands(self, query: str) -> dict[str, Any]:
+        """Get brand names containing the query."""
+        data = await self._request("GET", "brands", params={"q": query})
+        brands = data.get("brands")
+        if not isinstance(brands, list) or not all(isinstance(brand, str) for brand in brands):
+            raise CatalogError("Invalid catalog brand suggestions")
+        return data
+
+    async def device_types(self) -> dict[str, Any]:
+        """Get device type IDs and their display labels."""
+        data = await self._request("GET", "device-types")
+        types = data.get("device_types")
+        if not isinstance(types, list) or not all(
+            isinstance(device_type, dict)
+            and type(device_type.get("id")) is int
+            and isinstance(device_type.get("label"), str)
+            for device_type in types
+        ):
+            raise CatalogError("Invalid catalog device types")
+        return data
+
+    async def search(
+        self,
+        query: str | None = None,
+        offset: int = 0,
+        *,
+        brand: str | None = None,
+        model: str | None = None,
+        device_type: int | None = None,
+    ) -> dict[str, Any]:
+        """Get one page of devices; query is an alias for model."""
+        if query is not None and model is not None:
+            raise ValueError("Pass either query or model")
+        params = {
+            key: value
+            for key, value in (
+                ("brand", brand),
+                ("model", model if model is not None else query),
+                ("device_type", device_type),
+                ("offset", offset),
+            )
+            if value is not None
+        }
+        data = await self._request("GET", "devices", params=params)
         if not isinstance(data.get("devices"), list):
             raise CatalogError("Invalid catalog search results")
         next_offset = data.get("next_offset")

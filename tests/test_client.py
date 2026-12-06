@@ -32,7 +32,7 @@ class CatalogClientTests(unittest.IsolatedAsyncioTestCase):
     def assert_request(self, method, path, **expected):
         request = self.session.request.call_args
         self.assertEqual(request.args, (method, f"{DEFAULT_URL}/v1/{path}"))
-        self.assertEqual(request.kwargs["headers"]["Authorization"], f"Bearer {TOKEN}")
+        self.assertEqual(request.kwargs["headers"], expected.pop("headers", {"Authorization": f"Bearer {TOKEN}"}))
         self.assertEqual(request.kwargs["timeout"].total, 10)
         self.assertFalse(request.kwargs["allow_redirects"])
         self.assertFalse(request.kwargs["raise_for_status"])
@@ -46,21 +46,51 @@ class CatalogClientTests(unittest.IsolatedAsyncioTestCase):
         self.session.request.return_value.__aexit__.assert_awaited_once()
         self.session.close.assert_not_called()
 
+    async def test_default_client_requests_the_public_catalog_without_authentication(self):
+        self.response.json.return_value = RESPONSES["catalog"]
+        self.assertEqual(await CatalogClient(self.session).metadata(), RESPONSES["catalog"])
+        self.assert_request("GET", "catalog", headers={})
+
+    async def test_brand_suggestions(self):
+        for result in ({"brands": ["Fixture"]}, {"brands": []}):
+            self.response.json.return_value = result
+            self.assertEqual(await self.client.suggest_brands("IXTURE"), result)
+            self.assert_request("GET", "brands", params={"q": "IXTURE"})
+
+    async def test_device_types(self):
+        result = {"device_types": [{"id": 19, "label": "Amplifier"}]}
+        self.response.json.return_value = result
+        self.assertEqual(await self.client.device_types(), result)
+        self.assert_request("GET", "device-types")
+
     async def test_search_pagination_and_empty_results(self):
         # The upstream fixture has four models. Add synthetic rows to fill page one.
         devices = [
-            {**RESPONSES["speaker"], "id": index, "model": f"Speaker {index:02d}"}
+            {**RESPONSES["speaker"], "id": index, "model": f"Speaker {index:02d}", "device_type": 19}
             for index in range(10, 35)
         ]
         first = {"devices": devices, "next_offset": 25}
         last = {"devices": [RESPONSES["alias"]], "next_offset": None}
         empty = {"devices": [], "next_offset": None}
         self.response.json.side_effect = [first, last, empty]
-        self.assertEqual(await self.client.search("Fixture Sp"), first)
-        self.assert_request("GET", "devices", params={"q": "Fixture Sp", "offset": 0})
-        self.assertEqual(await self.client.search("Fixture Sp", first["next_offset"]), last)
-        self.assert_request("GET", "devices", params={"q": "Fixture Sp", "offset": 25})
+        filters = {"brand": "IXt", "model": "eak", "device_type": 19}
+        self.assertEqual(await self.client.search(**filters), first)
+        self.assert_request("GET", "devices", params={**filters, "offset": 0})
+        self.assertEqual(await self.client.search(offset=first["next_offset"], **filters), last)
+        self.assert_request("GET", "devices", params={**filters, "offset": 25})
         self.assertEqual(await self.client.search("no such model"), empty)
+        self.assert_request("GET", "devices", params={"model": "no such model", "offset": 0})
+
+    async def test_search_by_device_type_only(self):
+        result = {"devices": [], "next_offset": None}
+        self.response.json.return_value = result
+        self.assertEqual(await self.client.search(device_type=0), result)
+        self.assert_request("GET", "devices", params={"device_type": 0, "offset": 0})
+
+    async def test_search_rejects_two_model_filters(self):
+        with self.assertRaises(ValueError):
+            await self.client.search("Speaker", model="Receiver")
+        self.session.request.assert_not_called()
 
     async def test_matching_outcomes(self):
         speaker = {
@@ -144,6 +174,8 @@ class CatalogClientTests(unittest.IsolatedAsyncioTestCase):
             (self.client.metadata, (), []),
             (self.client.metadata, (), {"schema_version": 1, "archive_revision": "old"}),
             (self.client.metadata, (), {"schema_version": 2}),
+            (self.client.suggest_brands, ("Fixture",), {"brands": [1]}),
+            (self.client.device_types, (), {"device_types": [{"id": True, "label": "Type"}]}),
             (self.client.search, ("Speaker",), {"devices": [], "next_offset": 0}),
             (self.client.search, ("Speaker",), {"devices": {}}),
             (self.client.match, ([],), {"catalog": RESPONSES["catalog"], "status": []}),
