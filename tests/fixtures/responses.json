@@ -1,0 +1,11 @@
+{
+  "catalog": {"schema_version": 2, "archive_revision": "fixture-revision"},
+  "speaker": {"id": 1, "brand": "Fixture", "model": "Speaker", "coverage": "playable"},
+  "alias": {"id": 2, "brand": "Fixture", "model": "Speaker alias", "coverage": "playable"},
+  "receiver": {"id": 3, "brand": "Fixture", "model": "Receiver", "coverage": "playable"},
+  "missing": {"id": 4, "brand": "Fixture", "model": "Missing", "coverage": "missing"},
+  "commands": [
+    {"name": "VolumeDown", "pronto": "0000 006D 0005 0000 00A0 0050 0014 0028 0014 0014 0014 0028 0014 0100"},
+    {"name": "Mute", "pronto": "0000 006D 0005 0000 00A0 0050 0014 0014 0014 0014 0014 0014 0014 0100"}
+  ]
+}
